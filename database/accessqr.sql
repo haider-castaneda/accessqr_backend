@@ -1,11 +1,11 @@
 -- phpMyAdmin SQL Dump
--- version 5.2.1
+-- version 5.2.3
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 25-11-2026 a las 02:02:27
--- Versión del servidor: 10.4.32-MariaDB
--- Versión de PHP: 8.2.12
+-- Tiempo de generación: 28-11-2026 a las 21:35:32
+-- Versión del servidor: 10.11.19-MariaDB
+-- Versión de PHP: 8.5.13
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -20,8 +20,6 @@ SET time_zone = "+00:00";
 --
 -- Base de datos: `accessqr`
 --
-CREATE DATABASE IF NOT EXISTS `accessqr` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-USE `accessqr`;
 
 DELIMITER $$
 --
@@ -381,11 +379,6 @@ CREATE TABLE `registros` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Volcado de datos para la tabla `registros`
---
-
-
---
 -- Disparadores `registros`
 --
 DROP TRIGGER IF EXISTS `trg_registros_bi`;
@@ -424,19 +417,6 @@ CREATE TABLE `usuarios` (
   `motivo_visita` varchar(100) DEFAULT NULL,
   `revisado` tinyint(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Volcado de datos para la tabla `usuarios`
---
-
-INSERT INTO `usuarios`
-  (`id_usuario`, `nombre`, `documento`, `tipo_documento`, `telefono`,
-   `contrasena_hash`, `tipo_usuario`, `token_qr`, `estado`,
-   `fecha_registro`, `motivo_visita`, `revisado`)
-VALUES
-  (1, 'Administrador de demostracion', '1070998877', 'CC', NULL,
-   '$2b$12$vPMnEJQsadhthttxqO4mrOYIfHnAmVtHSFc0HSQjDKKJWRoBUyJoW', 'administrador', NULL, 'activo',
-   '2026-11-25 08:00:00', NULL, 0);
 
 --
 -- Disparadores `usuarios`
@@ -592,6 +572,44 @@ CREATE TABLE `v_usuarios_pendientes` (
 ,`fecha_registro` datetime
 );
 
+--
+-- Índices para tablas volcadas
+--
+
+--
+-- Indices de la tabla `registros`
+--
+ALTER TABLE `registros`
+  ADD PRIMARY KEY (`id_registro`),
+  ADD KEY `idx_persona_fecha` (`persona_id`,`fecha_hora`),
+  ADD KEY `idx_fecha` (`fecha_hora`),
+  ADD KEY `fk_registros_personal` (`registrado_por`);
+
+--
+-- Indices de la tabla `usuarios`
+--
+ALTER TABLE `usuarios`
+  ADD PRIMARY KEY (`id_usuario`),
+  ADD UNIQUE KEY `documento` (`documento`),
+  ADD UNIQUE KEY `telefono` (`telefono`),
+  ADD UNIQUE KEY `token_qr` (`token_qr`);
+
+--
+-- AUTO_INCREMENT de las tablas volcadas
+--
+
+--
+-- AUTO_INCREMENT de la tabla `registros`
+--
+ALTER TABLE `registros`
+  MODIFY `id_registro` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT de la tabla `usuarios`
+--
+ALTER TABLE `usuarios`
+  MODIFY `id_usuario` int(11) NOT NULL AUTO_INCREMENT;
+
 -- --------------------------------------------------------
 
 --
@@ -631,44 +649,6 @@ DROP TABLE IF EXISTS `v_usuarios_pendientes`;
 
 DROP VIEW IF EXISTS `v_usuarios_pendientes`;
 CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_usuarios_pendientes`  AS SELECT `usuarios`.`id_usuario` AS `id_usuario`, `usuarios`.`nombre` AS `nombre`, `usuarios`.`documento` AS `documento`, `usuarios`.`tipo_documento` AS `tipo_documento`, `usuarios`.`telefono` AS `telefono`, `usuarios`.`tipo_usuario` AS `tipo_usuario`, `usuarios`.`revisado` AS `revisado`, `usuarios`.`fecha_registro` AS `fecha_registro` FROM `usuarios` WHERE `usuarios`.`estado` = 'pendiente' ;
-
---
--- Índices para tablas volcadas
---
-
---
--- Indices de la tabla `registros`
---
-ALTER TABLE `registros`
-  ADD PRIMARY KEY (`id_registro`),
-  ADD KEY `idx_persona_fecha` (`persona_id`,`fecha_hora`),
-  ADD KEY `idx_fecha` (`fecha_hora`),
-  ADD KEY `fk_registros_personal` (`registrado_por`);
-
---
--- Indices de la tabla `usuarios`
---
-ALTER TABLE `usuarios`
-  ADD PRIMARY KEY (`id_usuario`),
-  ADD UNIQUE KEY `documento` (`documento`),
-  ADD UNIQUE KEY `telefono` (`telefono`),
-  ADD UNIQUE KEY `token_qr` (`token_qr`);
-
---
--- AUTO_INCREMENT de las tablas volcadas
---
-
---
--- AUTO_INCREMENT de la tabla `registros`
---
-ALTER TABLE `registros`
-  MODIFY `id_registro` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
-
---
--- AUTO_INCREMENT de la tabla `usuarios`
---
-ALTER TABLE `usuarios`
-  MODIFY `id_usuario` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- Restricciones para tablas volcadas
