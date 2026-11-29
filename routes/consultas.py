@@ -1,7 +1,7 @@
 import datetime
 from flask import Blueprint, jsonify, request
 from db import ErrorBD, consultar_vista, llamar_procedimiento
-from routes.utilidades import fecha_param, limpiar
+from routes.utilidades import fecha_param, hoy_local, limpiar
 from seguridad import requiere_admin
 
 bp = Blueprint('consultas', __name__, url_prefix='/api')
@@ -47,6 +47,6 @@ def movimientos():
     if limite < 1 or limite > 100:
         raise ErrorBD('El limite debe estar entre 1 y 100', 400)
  
-    hoy = datetime.date.today()
+    hoy = hoy_local()
     filas = llamar_procedimiento('sp_historial', (hoy, hoy, None))
     return jsonify(limpiar(filas)[:limite])
