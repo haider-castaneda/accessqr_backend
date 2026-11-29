@@ -12,6 +12,7 @@ def conectar():
         database=config.DB_NAME,
         charset='utf8mb4',
         cursorclass=pymysql.cursors.DictCursor,
+        init_command=f"SET time_zone = '{config.DB_TIMEZONE}'",
     )
 
 def llamar_procedimiento(nombre, args=()):

@@ -2,6 +2,7 @@ import datetime
 import decimal
 import re
 from flask import request
+import config
 from db import ErrorBD
 
 def datos_json():
@@ -46,10 +47,13 @@ def validar_contrasena(valor):
         raise ErrorBD('La contraseña es demasiado larga (máximo 72 bytes)', 400)
     return valor
 
+def hoy_local():
+    return datetime.datetime.now(config.ZONA).date()
+
 def fecha_param(nombre):
     texto = request.args.get(nombre)
     if not texto:
-        return datetime.date.today()
+        return hoy_local()
     try:
         return datetime.date.fromisoformat(texto)
     except ValueError:
