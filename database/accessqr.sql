@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 28-11-2026 a las 21:35:32
+-- Tiempo de generación: 09-12-2026 a las 23:49:41
 -- Versión del servidor: 10.11.19-MariaDB
 -- Versión de PHP: 8.5.13
 
@@ -67,12 +67,16 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_cambiar_estado` (IN `p_id_usuari
 END$$
 
 DROP PROCEDURE IF EXISTS `sp_convertir_visitante`$$
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_convertir_visitante` (IN `p_documento` VARCHAR(20), IN `p_nombre` VARCHAR(100), IN `p_tipo_documento` VARCHAR(5), IN `p_telefono` VARCHAR(25), IN `p_contrasena_hash` VARCHAR(250), IN `p_tipo_usuario` VARCHAR(20))   BEGIN
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_convertir_visitante` (IN `p_documento` VARCHAR(20), IN `p_nombre` VARCHAR(100), IN `p_tipo_documento` VARCHAR(5), IN `p_telefono` VARCHAR(25), IN `p_contrasena_hash` VARCHAR(250), IN `p_tipo_usuario` VARCHAR(20), IN `p_autoriza` TINYINT(1))   BEGIN
   DECLARE v_id INT DEFAULT NULL;
   DECLARE v_tipo VARCHAR(20) DEFAULT NULL;
 
   IF p_tipo_usuario IS NULL OR p_tipo_usuario IN ('visitante','administrador','celador') THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Tipo de usuario invalido para la conversion';
+  END IF;
+  IF p_autoriza IS NULL OR p_autoriza <> 1 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Debe autorizar el tratamiento de datos personales';
   END IF;
   IF p_telefono IS NULL OR TRIM(p_telefono) = ''
      OR p_contrasena_hash IS NULL OR TRIM(p_contrasena_hash) = '' THEN
@@ -88,13 +92,14 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_convertir_visitante` (IN `p_docu
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ese documento ya pertenece a un usuario registrado';
   END IF;
   IF fn_siguiente_movimiento(v_id) = 'salida' THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El visitante esta adentro: el celador debe registrar su salida primero';
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'El visitante esta adentro: el celador debe registrar su salida primero';
   END IF;
 
   UPDATE usuarios
      SET nombre = p_nombre, tipo_documento = p_tipo_documento, telefono = p_telefono,
          contrasena_hash = p_contrasena_hash, tipo_usuario = p_tipo_usuario,
-         motivo_visita = NULL, estado = 'pendiente'
+         motivo_visita = NULL, estado = 'pendiente', fecha_autorizacion = NOW()
    WHERE id_usuario = v_id;
 
   SELECT id_usuario, nombre, tipo_usuario, estado FROM usuarios WHERE id_usuario = v_id;
@@ -249,12 +254,18 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_registrar_movimiento` (IN `p_tok
 END$$
 
 DROP PROCEDURE IF EXISTS `sp_registrar_usuario`$$
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_registrar_usuario` (IN `p_nombre` VARCHAR(100), IN `p_documento` VARCHAR(20), IN `p_tipo_documento` VARCHAR(5), IN `p_telefono` VARCHAR(25), IN `p_contrasena_hash` VARCHAR(250), IN `p_tipo_usuario` VARCHAR(20))   BEGIN
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_registrar_usuario` (IN `p_nombre` VARCHAR(100), IN `p_documento` VARCHAR(20), IN `p_tipo_documento` VARCHAR(5), IN `p_telefono` VARCHAR(25), IN `p_contrasena_hash` VARCHAR(250), IN `p_tipo_usuario` VARCHAR(20), IN `p_autoriza` TINYINT(1))   BEGIN
   IF p_tipo_usuario IS NULL OR p_tipo_usuario IN ('visitante','administrador','celador') THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Tipo de usuario invalido para el registro';
   END IF;
-  INSERT INTO usuarios (nombre, documento, tipo_documento, telefono, contrasena_hash, tipo_usuario)
-  VALUES (p_nombre, p_documento, p_tipo_documento, p_telefono, p_contrasena_hash, p_tipo_usuario);
+  IF p_autoriza IS NULL OR p_autoriza <> 1 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Debe autorizar el tratamiento de datos personales';
+  END IF;
+  INSERT INTO usuarios (nombre, documento, tipo_documento, telefono,
+                        contrasena_hash, tipo_usuario, fecha_autorizacion)
+  VALUES (p_nombre, p_documento, p_tipo_documento, p_telefono,
+          p_contrasena_hash, p_tipo_usuario, NOW());
   SELECT LAST_INSERT_ID() AS id_usuario;
 END$$
 
@@ -379,6 +390,22 @@ CREATE TABLE `registros` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
+-- Volcado de datos para la tabla `registros`
+--
+
+INSERT INTO `registros` (`id_registro`, `persona_id`, `registrado_por`, `tipo_movimiento`, `fecha_hora`) VALUES
+(1, 2, 3, 'entrada', '2026-11-25 14:16:17'),
+(2, 2, 3, 'salida', '2026-11-25 14:16:47'),
+(3, 2, 3, 'entrada', '2026-11-25 14:17:34'),
+(4, 2, 3, 'salida', '2026-11-25 14:54:48'),
+(5, 6, 3, 'entrada', '2026-11-25 15:00:48'),
+(6, 6, 3, 'salida', '2026-11-25 15:01:34'),
+(7, 2, 3, 'entrada', '2026-11-25 15:06:53'),
+(8, 2, 3, 'salida', '2026-11-25 15:16:22'),
+(9, 2, 3, 'entrada', '2026-11-25 15:16:37'),
+(10, 2, 3, 'salida', '2026-11-25 15:28:00');
+
+--
 -- Disparadores `registros`
 --
 DROP TRIGGER IF EXISTS `trg_registros_bi`;
@@ -414,9 +441,22 @@ CREATE TABLE `usuarios` (
   `token_qr` varchar(250) DEFAULT NULL,
   `estado` enum('pendiente','activo','inactivo','rechazado') NOT NULL DEFAULT 'pendiente',
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  `fecha_autorizacion` datetime DEFAULT NULL,
   `motivo_visita` varchar(100) DEFAULT NULL,
   `revisado` tinyint(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Volcado de datos para la tabla `usuarios`
+--
+
+INSERT INTO `usuarios` (`id_usuario`, `nombre`, `documento`, `tipo_documento`, `telefono`, `contrasena_hash`, `tipo_usuario`, `token_qr`, `estado`, `fecha_registro`, `fecha_autorizacion`, `motivo_visita`, `revisado`) VALUES
+(1, 'Administrador de demostracion', '1070998877', 'CC', NULL, '$2b$12$vPMnEJQsadhthttxqO4mrOYIfHnAmVtHSFc0HSQjDKKJWRoBUyJoW', 'administrador', NULL, 'activo', '2026-11-25 08:00:00', NULL, NULL, 0),
+(2, 'Laura Martinez Rios', '1012345678', 'CC', '3124567890', '$2b$12$hGHGO/NUuYXxZLnfQDDdcOzruUIXzyz6qXucrroZrWTOw/AKc7xaC', 'aprendiz', '48fae07ec7aa6e0908cdd5147ecde2c0', 'activo', '2026-11-25 13:39:17', NULL, NULL, 1),
+(3, 'Edison Lopez', '1070112233', 'CC', NULL, '$2b$12$t8br9CA1FftWXhBIyYWdUu1TpRX0CZmPZThBSH8vTzfCgjqZaqnRm', 'celador', NULL, 'activo', '2026-11-25 13:52:11', NULL, NULL, 0),
+(4, 'Daniel Ospina Vega', '1033221455', 'CC', '3009988776', '$2b$12$/ritv4ffEOvv228vHOmTnuqCU1B.82YjytGUY.2N5jBNFuU794LQW', 'empleado', 'f4ea048850f4b7ee1f8c71d233786f34', 'activo', '2026-11-25 13:56:21', NULL, NULL, 1),
+(5, 'Valentina Soto Arias', '1098223344', 'CC', '3157766554', '$2b$12$bYU2QhyuEHaEvZ62hDkpUuDZa1D9X8L44sQmatMd/VXR2I9iFIpmS', 'instructor', NULL, 'pendiente', '2026-11-25 14:46:38', NULL, NULL, 0),
+(6, 'Jorge Ramirez Gil', '1098776554', 'CC', '3987654321', '$2b$12$QZx/Tx8SHPnsv4EZvzd3VOFlsqjAcU5sg9Uj0wDsfEdYad.002lE.', 'miembro', NULL, 'pendiente', '2026-11-25 15:00:48', NULL, NULL, 0);
 
 --
 -- Disparadores `usuarios`
@@ -438,6 +478,7 @@ CREATE TRIGGER `trg_usuarios_bi` BEFORE INSERT ON `usuarios` FOR EACH ROW BEGIN
     END IF;
     SET NEW.motivo_visita = NULL;
     SET NEW.revisado = 0;
+    SET NEW.fecha_autorizacion = NULL;
 
   ELSE
     IF NEW.telefono IS NULL OR TRIM(NEW.telefono) = '' THEN
@@ -448,6 +489,10 @@ CREATE TRIGGER `trg_usuarios_bi` BEFORE INSERT ON `usuarios` FOR EACH ROW BEGIN
     END IF;
     IF NEW.estado <> 'pendiente' THEN
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Todo usuario nuevo debe quedar pendiente';
+    END IF;
+    IF NEW.fecha_autorizacion IS NULL THEN
+      SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Debe autorizar el tratamiento de datos personales';
     END IF;
     SET NEW.motivo_visita = NULL;
     SET NEW.revisado = 0;
@@ -602,13 +647,13 @@ ALTER TABLE `usuarios`
 -- AUTO_INCREMENT de la tabla `registros`
 --
 ALTER TABLE `registros`
-  MODIFY `id_registro` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `id_registro` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
 
 --
 -- AUTO_INCREMENT de la tabla `usuarios`
 --
 ALTER TABLE `usuarios`
-  MODIFY `id_usuario` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `id_usuario` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 -- --------------------------------------------------------
 
