@@ -25,6 +25,12 @@ def registro():
             'El tipo de usuario debe ser empleado, miembro, aprendiz o instructor', 400
         )
 
+    autoriza = datos.get('autoriza_datos')
+    if autoriza is not True:
+        raise ErrorBD(
+            'Debes autorizar el tratamiento de datos personales para registrarte', 400
+        )
+
     contrasena = campo(datos, 'contrasena', 200, recortar=False)
     if contrasena != datos.get('confirmar_contrasena'):
         raise ErrorBD('Las contraseñas no coinciden', 400)
@@ -34,11 +40,13 @@ def registro():
 
     if not existentes:
         llamar_procedimiento('sp_registrar_usuario', (
-            nombre, documento, tipo_documento, telefono, contrasena_hash, tipo_usuario
+            nombre, documento, tipo_documento, telefono, contrasena_hash,
+            tipo_usuario, 1
         ))
     elif existentes[0]['tipo_usuario'] == 'visitante':
         llamar_procedimiento('sp_convertir_visitante', (
-            documento, nombre, tipo_documento, telefono, contrasena_hash, tipo_usuario
+            documento, nombre, tipo_documento, telefono, contrasena_hash,
+            tipo_usuario, 1
         ))
     elif existentes[0]['estado'] == 'rechazado':
         raise ErrorBD('Tu solicitud anterior fue rechazada. Comunícate con un administrador', 409)
