@@ -200,4 +200,4 @@ durante la demostración, en coherencia con la Ley 1581 de 2012.
 ## Autores
 
 Edison Alejandro López Mojica y Haider Santiago Castañeda Contreras.
-Ficha 3410645 — Tecnólogo en Análisis y Desarrollo de Software.
+Ficha 3410645 — Tecnico en Programacion de Software.
