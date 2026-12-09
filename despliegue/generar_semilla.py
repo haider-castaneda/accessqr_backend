@@ -126,7 +126,7 @@ for i, u in enumerate(USUARIOS, start=1):
     w('')
     w('--    {nombre} ({tipo_usuario}, {estado})'.format(**u))
     w("CALL sp_registrar_usuario('{nombre}', '{documento}', '{tipo_documento}', "
-      "'{telefono}', '{hash}', '{tipo_usuario}');".format(hash=hash_usuarios, **u))
+      "'{telefono}', '{hash}', '{tipo_usuario}', 1);".format(hash=hash_usuarios, **u))
     w("SELECT id_usuario INTO @u FROM usuarios WHERE documento = '{}';".format(u['documento']))
 
     if u['estado'] in ('revisado', 'activo'):
